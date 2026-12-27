@@ -600,17 +600,23 @@ class SolarWorkflowManager(WorkflowManager):
         use_pressure = True
         use_dew_temperature = True
 
-        g = self.sim_data["global_horizontal_irradiance"].flatten()
-        z = self.sim_data["apparent_solar_zenith"].flatten()
-        p = self.sim_data["surface_pressure"].flatten() if use_pressure else None
-        td = self.sim_data["surface_dew_temperature"].flatten() if use_dew_temperature else None
-        times = pd.DatetimeIndex(np.column_stack([self._time_index_ for x in range(self._sim_shape_[1])]).flatten())
+        g = self.sim_data["global_horizontal_irradiance"]
+        z = self.sim_data["apparent_solar_zenith"]
+        p = self.sim_data["surface_pressure"] if use_pressure else None
+        td = self.sim_data["surface_dew_temperature"] if use_dew_temperature else None
 
-        self.sim_data["direct_normal_irradiance"] = (
-            pvlib.irradiance.dirint(ghi=g, solar_zenith=z, times=times, pressure=p, temp_dew=td)
-            .fillna(0)
-            .values.reshape(self._sim_shape_)
-        )
+        # one call per location: DIRINT compares the clearness index of each time step with the
+        # previous and the next one, so its input must be the time series of a single location
+        dni = np.empty(self._sim_shape_)
+        for i in range(self.locs.count):
+            dni[:, i] = pvlib.irradiance.dirint(
+                ghi=g[:, i],
+                solar_zenith=z[:, i],
+                times=self._time_index_,
+                pressure=p[:, i] if use_pressure else None,
+                temp_dew=td[:, i] if use_dew_temperature else None,
+            ).fillna(0)
+        self.sim_data["direct_normal_irradiance"] = dni
 
         return self
 
