@@ -429,10 +429,30 @@ def test_SolarWorkflowManager_apply_DIRINT_model(
     print_testresults(man.sim_data["direct_normal_irradiance"])
 
     assert man.sim_data["direct_normal_irradiance"].shape == (54, 5)
-    assert np.isclose(man.sim_data["direct_normal_irradiance"].mean(), 167.86780412863015)
-    assert np.isclose(man.sim_data["direct_normal_irradiance"].std(), 202.51729861336193)
+    assert np.isclose(man.sim_data["direct_normal_irradiance"].mean(), 168.8705831597506)
+    assert np.isclose(man.sim_data["direct_normal_irradiance"].std(), 203.39056738673418)
     assert np.isclose(man.sim_data["direct_normal_irradiance"].min(), 0.0)
     assert np.isclose(man.sim_data["direct_normal_irradiance"].max(), 720.1159360124137)
+
+
+def test_SolarWorkflowManager_apply_DIRINT_model_matches_pvlib_per_location(
+    pt_SolarWorkflowManager_loaded2: SolarWorkflowManager,
+) -> None:
+    # Every location must get what pvlib gives for its own time series, whatever the other locations are.
+    import pvlib
+
+    man = pt_SolarWorkflowManager_loaded2
+    man.apply_DIRINT_model()
+
+    for i in range(man.locs.count):
+        expected = pvlib.irradiance.dirint(
+            ghi=man.sim_data["global_horizontal_irradiance"][:, i],
+            solar_zenith=man.sim_data["apparent_solar_zenith"][:, i],
+            times=man._time_index_,
+            pressure=man.sim_data["surface_pressure"][:, i],
+            temp_dew=man.sim_data["surface_dew_temperature"][:, i],
+        ).fillna(0)
+        np.testing.assert_allclose(man.sim_data["direct_normal_irradiance"][:, i], expected, rtol=0, atol=1e-9)
 
 
 @pytest.fixture
@@ -454,10 +474,10 @@ def test_SolarWorkflowManager_diffuse_horizontal_irradiance_from_trigonometry(
     print_testresults(man.sim_data["diffuse_horizontal_irradiance"])
 
     assert man.sim_data["diffuse_horizontal_irradiance"].shape == (54, 5)
-    assert np.isclose(man.sim_data["diffuse_horizontal_irradiance"].mean(), 48.582931923941324)
-    assert np.isclose(man.sim_data["diffuse_horizontal_irradiance"].std(), 34.69121106889705)
+    assert np.isclose(man.sim_data["diffuse_horizontal_irradiance"].mean(), 48.014554259082956)
+    assert np.isclose(man.sim_data["diffuse_horizontal_irradiance"].std(), 33.253252196211804)
     assert np.isclose(man.sim_data["diffuse_horizontal_irradiance"].min(), 0.15659047212134164)
-    assert np.isclose(man.sim_data["diffuse_horizontal_irradiance"].max(), 124.98184251575456)
+    assert np.isclose(man.sim_data["diffuse_horizontal_irradiance"].max(), 118.50076936837259)
 
 
 def test_SolarWorkflowManager_direct_normal_irradiance_from_trigonometry(
